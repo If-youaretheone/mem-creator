@@ -1,0 +1,22 @@
+{
+  "currentRevision": "9a91de8578fae875f6a9ea6b",
+  "history": [
+    {
+      "revision": "8b3d9512e2a8d6d39cc8e5ca",
+      "changedAt": 1793708384448,
+      "changedDocument": "更新前版本",
+      "documentNames": [
+        "动域探针-行业成熟度字典.txt"
+      ]
+    },
+    {
+      "revision": "9a91de8578fae875f6a9ea6b",
+      "changedAt": 1793708384448,
+      "changedDocument": "动域探针.md",
+      "documentNames": [
+        "动域探针-行业成熟度字典.txt",
+        "动域探针.md"
+      ]
+    }
+  ]
+}

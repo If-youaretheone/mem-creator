@@ -1,0 +1,32 @@
+{
+  "name": "mem-module-dsh-adapter",
+  "description": "Load mem-module into a DeepSeek Harness profile.",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./lib/index.js",
+  "types": "./lib/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/types/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./cordis.patch.yml": "./cordis.patch.yml"
+  },
+  "files": [
+    "lib/index.js",
+    "lib/types/index.d.ts",
+    "cordis.patch.yml"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "dependencies": {
+    "mem-module": "file:../.."
+  },
+  "engines": {
+    "dsh": "0.2.2-rc.1"
+  }
+}

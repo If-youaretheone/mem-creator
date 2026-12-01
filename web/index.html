@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mem-module · 记忆与叙事协议</title>
+  <style>
+    :root { color-scheme: light; --ink:#18212b; --muted:#6d7885; --line:#dfe5ea; --panel:#fff; --bg:#f5f7f9; --accent:#256c64; --accent-soft:#e2f1ee; --warn:#9a5a13; --warn-soft:#fff1dc; }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--ink); background:var(--bg); font:14px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
+    button,select,input { font:inherit; }
+    button { cursor:pointer; }
+    .shell { min-height:100vh; display:grid; grid-template-rows:auto 1fr; }
+    header { background:#14242b; color:#f2f6f7; padding:18px clamp(16px,4vw,48px); display:flex; gap:24px; align-items:center; flex-wrap:wrap; }
+    header h1 { margin:0; font-size:20px; letter-spacing:.02em; }
+    header p { margin:2px 0 0; color:#b8c8cc; font-size:12px; }
+    .header-copy { margin-right:auto; }
+    select, input { border:1px solid #aebbc2; border-radius:7px; padding:8px 10px; background:#fff; color:var(--ink); max-width:480px; }
+    .toolbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .page-nav { display:flex; gap:6px; }
+    .toolbar .nav-button { border:1px solid #668087; color:#eff7f7; background:transparent; border-radius:7px; padding:8px 11px; }
+    .toolbar .nav-button.active { background:#29434b; border-color:#9fb7bc; }
+    .toolbar label { color:#c8d4d7; font-size:12px; }
+    .toolbar button, .tab { border:1px solid #668087; color:#eff7f7; background:transparent; border-radius:7px; padding:8px 11px; }
+    .toolbar button:hover { background:#29434b; }
+    main { width:min(1500px,100%); margin:0 auto; padding:24px clamp(16px,4vw,48px) 48px; }
+    .notice { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 15px; color:var(--muted); margin-bottom:18px; }
+    .notice strong { color:var(--ink); }
+    .layout { display:grid; grid-template-columns:minmax(230px,290px) 1fr; gap:20px; align-items:start; }
+    .layout.protocol-mode { grid-template-columns:minmax(0,1fr); }
+    .layout.protocol-mode > aside { display:none; }
+    aside, .panel, .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; }
+    aside { display:flex; flex-direction:column; min-height:0; overflow:hidden; position:sticky; top:16px; max-height:calc(100vh - 32px); }
+    .aside-head { padding:15px; border-bottom:1px solid var(--line); }
+    .aside-head h2 { margin:0 0 8px; font-size:14px; }
+    .aside-head input { width:100%; }
+    .date-filter { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-top:9px; }
+    .date-filter label { color:var(--muted); font-size:11px; display:flex; flex-direction:column; gap:3px; }
+    .date-filter input { width:100%; padding:7px 8px; }
+    .filter-actions { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:8px; }
+    .filter-actions button { border:0; background:none; color:var(--accent); padding:0; font-size:11px; }
+    .filter-hint { color:var(--muted); font-size:11px; margin-top:6px; }
+    .entity-list { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#aebbc2 #f1f4f6; }
+    .entity-list::-webkit-scrollbar { width:8px; }
+    .entity-list::-webkit-scrollbar-track { background:#f1f4f6; }
+    .entity-list::-webkit-scrollbar-thumb { background:#aebbc2; border-radius:8px; }
+    .entity { display:block; width:100%; text-align:left; border:0; border-bottom:1px solid #edf0f2; background:transparent; padding:12px 15px; color:var(--ink); }
+    .entity:hover, .entity.selected { background:var(--accent-soft); }
+    .entity-id { display:block; font-weight:650; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .entity-meta { display:block; color:var(--muted); font-size:11px; margin-top:2px; }
+    .content { min-width:0; }
+    .title-row { display:flex; justify-content:space-between; gap:12px; align-items:end; margin-bottom:14px; flex-wrap:wrap; }
+    .title-row h2 { margin:0; font-size:22px; overflow-wrap:anywhere; }
+    .title-row .sub { color:var(--muted); font-size:12px; }
+    .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
+    .tab { color:var(--ink); border-color:var(--line); background:var(--panel); }
+    .tab.active { color:var(--accent); border-color:var(--accent); background:var(--accent-soft); }
+    .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin-bottom:16px; }
+    .card { padding:14px; }
+    .card .label { color:var(--muted); font-size:12px; }
+    .card .value { font-size:24px; font-weight:700; margin-top:2px; }
+    .panel { padding:16px; margin-bottom:16px; }
+    .panel h3 { margin:0 0 10px; font-size:15px; }
+    .muted { color:var(--muted); }
+    .empty { padding:28px 8px; text-align:center; color:var(--muted); }
+    .task-card, .timeline-row, .memory-row, .operation-row { border-top:1px solid #edf0f2; padding:12px 0; }
+    .task-card:first-of-type, .timeline-row:first-child, .memory-row:first-child, .operation-row:first-child { border-top:0; }
+    .task-row { display:flex; justify-content:space-between; gap:16px; align-items:flex-start; }
+    .task-row .tab { flex:0 0 auto; }
+    .task-detail-slot:not(:empty) { margin-top:10px; }
+    .task-title { font-weight:650; }
+    .task-id, .small { color:var(--muted); font-size:11px; overflow-wrap:anywhere; }
+    .pill { display:inline-block; border-radius:99px; padding:2px 8px; background:#eef1f3; color:#53616c; font-size:11px; white-space:nowrap; }
+    .pill.good { background:var(--accent-soft); color:var(--accent); }
+    .pill.warn { background:var(--warn-soft); color:var(--warn); }
+    .timeline-row { display:grid; grid-template-columns:130px 1fr; gap:14px; }
+    .timeline-time { color:var(--muted); font-size:12px; }
+    .timeline-body { min-width:0; }
+    .timeline-kind { font-weight:650; }
+    .timeline-text { margin-top:3px; overflow-wrap:anywhere; }
+    .task-detail { background:#fbfcfc; border:1px solid #d7e4e2; border-left:3px solid var(--accent); border-radius:8px; padding:14px; margin-top:14px; }
+    .task-detail h4 { margin:0 0 8px; font-size:14px; }
+    .task-detail-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px; margin-top:10px; }
+    .detail-block { border:1px solid #e7ecef; border-radius:7px; padding:10px; background:#fff; min-width:0; }
+    .detail-block h5 { margin:0 0 5px; color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
+    .detail-block p { margin:0; overflow-wrap:anywhere; }
+    .detail-block ul { margin:0; padding-left:18px; }
+    .role-level { border-top:1px solid #edf0f2; padding:12px 0 2px; }
+    .role-level:first-child { border-top:0; padding-top:0; }
+    .role-level-head { display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:4px; }
+    .role-level-head strong { font-size:14px; }
+    .role-level-head .small { text-align:right; }
+    .role-level-title { display:flex; align-items:baseline; gap:7px; flex-wrap:wrap; }
+    .role-level-name { color:#8a3f32; background:#fff1ed; border:1px solid #e7c5bd; border-radius:4px; padding:1px 6px; font-family:"Noto Serif SC","Source Han Serif SC","Songti SC",serif; font-weight:700; }
+    .role-level-meaning { color:var(--muted); font-size:12px; font-weight:400; }
+    .source-panel { margin-top:10px; }
+    .json { white-space:pre-wrap; word-break:break-word; background:#f7f9fa; border:1px solid #e7ecef; border-radius:7px; padding:10px; font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; max-height:420px; overflow:auto; }
+    .source-link { color:var(--accent); background:none; border:0; padding:0; text-decoration:underline; }
+    .source-view { border-left:3px solid var(--accent); padding-left:12px; }
+    .protocol-layout { display:grid; grid-template-columns:minmax(220px,280px) 1fr; gap:20px; align-items:start; }
+    .protocol-list { padding:8px; }
+    .protocol-choice { display:block; width:100%; text-align:left; border:0; border-bottom:1px solid #edf0f2; background:transparent; color:var(--ink); padding:12px; }
+    .protocol-choice.active, .protocol-choice:hover { background:var(--accent-soft); }
+    .protocol-choice strong, .protocol-choice span { display:block; }
+    .protocol-choice span { color:var(--muted); font-size:11px; }
+    .protocol-doc { border-top:1px solid #edf0f2; padding:12px 0; }
+    .protocol-doc:first-child { border-top:0; }
+    .protocol-doc-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+    .protocol-doc-head strong { overflow-wrap:anywhere; }
+    .protocol-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .action-button { border:1px solid var(--line); border-radius:6px; background:#fff; padding:6px 9px; color:var(--ink); }
+    .action-button.primary { color:#fff; border-color:var(--accent); background:var(--accent); }
+    .action-button.danger { color:#8e3333; }
+    .protocol-description, .protocol-document-content { white-space:pre-wrap; overflow-wrap:anywhere; background:#f7f9fa; border:1px solid #e7ecef; border-radius:7px; padding:12px; max-height:360px; overflow:auto; }
+    .protocol-document-content { max-height:560px; }
+    .protocol-upload { display:flex; align-items:center; gap:9px; flex-wrap:wrap; margin:8px 0 4px; }
+    .protocol-upload input { max-width:min(100%,420px); }
+    .usage-link { border:0; background:none; color:var(--accent); padding:0; text-decoration:underline; }
+    .history-row { border-top:1px solid #edf0f2; padding:8px 0; }
+    .error { color:#a12d2d; background:#fff0f0; border:1px solid #f2c8c8; padding:12px; border-radius:7px; }
+    @media (max-width:800px) { .layout,.protocol-layout { grid-template-columns:1fr; } aside { position:static; max-height:min(70vh,520px); } .entity-list { max-height:none; } .timeline-row { grid-template-columns:1fr; gap:4px; } header { align-items:flex-start; } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="header-copy"><h1>mem-module</h1><p>记忆只读查看 · 叙事协议资料管理</p></div>
+      <div class="toolbar"><nav class="page-nav" aria-label="页面"><button class="nav-button active" id="memory-page">记忆</button><button class="nav-button" id="protocol-page">叙事协议</button></nav><label for="space" id="space-label">叙事空间</label><select id="space"><option value="">默认空间</option></select><button id="refresh">刷新</button></div>
+    </header>
+    <main>
+      <div class="notice" id="page-notice"><strong>记忆查看</strong>　记忆与叙事内容只读；资料维护不会改写已有记忆。</div>
+      <div class="layout">
+        <aside><div class="aside-head"><h2>历史实体</h2><input id="entity-filter" placeholder="筛选实体 ID" autocomplete="off"><div class="date-filter"><label>活动自<input id="activity-from" type="date"></label><label>活动至<input id="activity-to" type="date"></label></div><div class="filter-actions"><span class="filter-hint" id="activity-filter-hint">按活动日期筛选</span><button id="clear-activity-filter" type="button">清空日期</button></div></div><div class="entity-list" id="entities"></div></aside>
+        <section class="content" id="content"><div class="empty">正在读取历史实体…</div></section>
+      </div>
+    </main>
+  </div>
+  <script>
+    const state = { entities: [], entity: null, overview: null, tab: 'overview', taskId: null, space: '', activityFrom: '', activityTo: '', page: 'memory', protocols: [], protocol: null, protocolDetail: null, openDocument: null };
+    const $ = (id) => document.getElementById(id);
+    const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+    const asArray = (value) => Array.isArray(value) ? value : [];
+    const localDateKey = (timestamp) => {
+      const date = new Date(timestamp);
+      if (Number.isNaN(date.getTime())) return '';
+      const pad = (value) => String(value).padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    };
+    const fmt = (value) => {
+      if (value === null || value === undefined || value === '') return '时间未知';
+      let timestamp = value;
+      let timeZone;
+      let precision;
+      if (typeof value === 'object') {
+        timestamp = value.start ?? value.timestamp ?? value.epochMs;
+        timeZone = typeof value.timezone === 'string' ? value.timezone : undefined;
+        precision = value.precision;
+      }
+      const numeric = typeof timestamp === 'number' || (typeof timestamp === 'string' && /^\d+$/u.test(timestamp));
+      const date = new Date(numeric ? Number(timestamp) : timestamp);
+      if (Number.isNaN(date.getTime())) return '时间未知';
+      const options = timeZone ? { timeZone } : undefined;
+      if (precision === 'day') return new Intl.DateTimeFormat(undefined, { ...options, year: 'numeric', month: 'numeric', day: 'numeric' }).format(date);
+      return date.toLocaleString(undefined, options);
+    };
+    const json = (value) => esc(JSON.stringify(value, null, 2));
+    async function get(path) { const response = await fetch(path); const body = await response.json(); if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`); return body; }
+    async function request(path, options) { const response = await fetch(path, options); const body = await response.json(); if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`); return body; }
+    function entityButton(entity) {
+      const selected = entity.entityId === state.entity;
+      const activity = entity.activityEndAt ? ` · 最近活动 ${localDateKey(entity.activityEndAt)}` : '';
+      const meta = entity.status === 'available' ? `${entity.tasks ?? 0} 个任务 · ${entity.memories ?? 0} 条记忆${activity}` : '不可用';
+      return `<button class="entity ${selected ? 'selected' : ''}" data-entity="${esc(entity.entityId)}"><span class="entity-id">${esc(entity.entityId)}</span><span class="entity-meta">${esc(meta)}</span></button>`;
+    }
+    function renderEntities() {
+      const filter = ($('entity-filter').value || '').toLowerCase();
+      const from = state.activityFrom;
+      const to = state.activityTo;
+      const filtered = state.entities.filter((item) => {
+        if (!item.entityId.toLowerCase().includes(filter)) return false;
+        const dates = asArray(item.activityTimestamps).map(localDateKey);
+        if (!from && !to) return true;
+        return dates.some((date) => (!from || date >= from) && (!to || date <= to));
+      }).sort((left, right) => {
+        const leftTime = Number.isFinite(left.activityEndAt) ? left.activityEndAt : Number.NEGATIVE_INFINITY;
+        const rightTime = Number.isFinite(right.activityEndAt) ? right.activityEndAt : Number.NEGATIVE_INFINITY;
+        return rightTime - leftTime || left.entityId.localeCompare(right.entityId);
+      });
+      const invalid = from && to && from > to;
+      $('activity-filter-hint').textContent = invalid ? '起始日期不能晚于结束日期' : (from || to) ? `${filtered.length} 个实体符合日期条件` : '按活动日期筛选';
+      $('entities').innerHTML = invalid ? '<div class="empty">请调整日期范围</div>' : filtered.map(entityButton).join('') || '<div class="empty">没有匹配实体</div>';
+      document.querySelectorAll('[data-entity]').forEach((button) => button.addEventListener('click', () => selectEntity(button.dataset.entity)));
+    }
+    async function selectEntity(entityId, preserveView = false) {
+      state.entity = entityId;
+      if (!preserveView) { state.tab = 'overview'; state.taskId = null; state.space = ''; }
+      renderEntities();
+      $('content').innerHTML = '<div class="empty">正在读取实体…</div>';
+      const query = state.space ? `?space=${encodeURIComponent(state.space)}` : '';
+      try { state.overview = await get(`/api/entities/${encodeURIComponent(entityId)}${query}`); render(); }
+      catch (error) { $('content').innerHTML = `<div class="error">读取失败：${esc(error.message)}</div>`; }
+    }
+    function render() {
+      if (state.page === 'protocols') { renderProtocolPage(); return; }
+      const overview = state.overview;
+      if (!overview) return;
+      const spaces = asArray(overview.spaces);
+      if (state.space && !spaces.some((space) => space.id === state.space)) state.space = '';
+      $('space').innerHTML = `<option value="">默认空间</option>${spaces.map((space) => `<option value="${esc(space.id)}">${esc(protocolName(space.protocolId))} · ${esc(space.protocolId)}@${esc(space.protocolVersion)} · ${esc(space.id)}${space.isDefault ? ' · 默认' : ''}</option>`).join('')}`;
+      $('space').value = state.space;
+      const tasks = asArray(overview.tasks?.tasks);
+      const stories = asArray(overview.stories);
+      const timeline = asArray(overview.timeline);
+      const roles = overview.roles || {};
+      const roleCount = Object.values(roles).flatMap(asArray).length;
+      const tabs = [['overview','概览'],['timeline','时间线'],['memories','记忆'],['operations','操作记录']];
+      const activeSpace = spaces.find((space) => space.id === (state.space || overview.defaultNarrativeSpaceId));
+      $('content').innerHTML = `<div class="title-row"><div><h2>${esc(overview.entityId)}</h2><div class="sub">正在查看：${esc(protocolName(activeSpace?.protocolId))} · ${esc(activeSpace?.protocolId || 'unknown')}@${esc(activeSpace?.protocolVersion || 'unknown')} · 空间 ${esc(activeSpace?.id || 'unknown')}${activeSpace?.isDefault ? ' · 默认' : ''}</div></div><div class="sub">${esc(fmt(Date.now()))} 读取</div></div><div class="tabs">${tabs.map(([id,label]) => `<button class="tab ${state.tab === id ? 'active' : ''}" data-tab="${id}">${label}</button>`).join('')}</div><div id="tab-body"></div>`;
+      document.querySelectorAll('[data-tab]').forEach((button) => button.addEventListener('click', () => { state.tab = button.dataset.tab; render(); }));
+      if (state.taskId && !tasks.some((task) => (task.id || task.taskId) === state.taskId) && !stories.some((story) => story.id === state.taskId)) state.taskId = null;
+      if (state.tab === 'overview') renderOverview(tasks, stories, timeline, roles, roleCount);
+      if (state.tab === 'timeline') renderTimeline(timeline);
+      if (state.tab === 'operations') renderOperations(overview.operations);
+      if (state.tab === 'memories') loadMemories();
+    }
+    function renderOverview(tasks, stories, timeline, roles, roleCount) {
+      const storyById = new Map(stories.map((story) => [story.id, story]));
+      const taskRows = tasks.length ? tasks.map((task) => taskRow(task, storyById.get(task.id || task.taskId))).join('') : '<div class="empty">当前空间没有任务</div>';
+      const storyOnly = stories.filter((story) => !tasks.some((task) => (task.id || task.taskId) === story.id));
+      const storyRows = storyOnly.length ? `<div class="small" style="margin-top:14px">仅存在于故事索引的条目</div>${storyOnly.map((story) => storyRow(story)).join('')}` : '';
+      $('tab-body').innerHTML = `<div class="cards"><div class="card"><div class="label">任务</div><div class="value">${tasks.length}</div></div><div class="card"><div class="label">事件</div><div class="value">${timeline.length}</div></div><div class="card"><div class="label">当前角色记忆</div><div class="value">${roleCount}</div></div><div class="card"><div class="label">故事线</div><div class="value">${stories.length}</div></div></div><div class="panel"><h3>任务与故事</h3><div class="muted">任务卡与故事线共用同一个可追溯的任务 ID；点击查看会在对应任务或故事卡片内展开只读详情。</div>${taskRows}${storyRows}</div><div class="panel"><h3>当前角色记忆（按 L1–L5）</h3><div class="muted">按记忆策略层级分开展示；没有已发布记忆的层级仍保留空状态，便于确认覆盖情况。</div>${renderRoleLevels(roles)}</div>`;
+      bindTasks();
+      if (state.taskId) loadTaskDetail(state.taskId, storyById.get(state.taskId) || stories.find((story) => story.id === state.taskId));
+    }
+    function taskRow(task, story) {
+      const id = task.id || task.taskId; const selected = state.taskId === id;
+      const storyMeta = story ? `故事线：${story.status || 'unknown'}${story.role ? ` · ${story.role}` : ''}` : '故事线：暂无索引';
+      return `<section class="task-card"><div class="task-row"><div><div class="task-title">${esc(task.title || id)}</div><div class="task-id">任务 ${esc(id)} · ${esc(task.status || task.readProjection?.effectiveState || 'unknown')}</div><div class="small">${esc(storyMeta)}</div>${task.goal ? `<div class="muted">${esc(task.goal)}</div>` : ''}</div><button class="tab ${selected ? 'active' : ''}" data-task="${esc(id)}">${selected ? '已展开' : '查看'}</button></div><div class="task-detail-slot" data-task-detail="${esc(id)}"></div></section>`;
+    }
+    function storyRow(story) {
+      const id = story.id; const selected = state.taskId === id;
+      return `<section class="task-card"><div class="task-row"><div><div class="task-title">${esc(story.title || id)}</div><div class="task-id">故事 ${esc(id)} · ${esc(story.status || 'unknown')}</div><div class="small">${esc(story.role || '未指定角色')} · 当前检查点 ${esc(story.checkpoint?.id || '无')}</div></div><button class="tab ${selected ? 'active' : ''}" data-task="${esc(id)}">${selected ? '已展开' : '查看'}</button></div><div class="task-detail-slot" data-task-detail="${esc(id)}"></div></section>`;
+    }
+    function renderRoleLevels(roles) {
+      const levels = [
+        ['L1', '长期偏好', '这是你故事里的主角设定'],
+        ['L2', '阶段状态', '这是当前章节的情绪基调'],
+        ['L3', '任务域', '这是这个副本的规则'],
+        ['L4', '迁移偏好', '这是你解锁的通用技能'],
+        ['L5', '负向约束', '这是你选择不走的路'],
+      ];
+      return levels.map(([level, name, meaning]) => {
+        const entries = Object.entries(roles).filter(([key]) => key.split(':', 1)[0] === level).flatMap(([, values]) => asArray(values));
+        const facetNames = Object.keys(roles).filter((key) => key.split(':', 1)[0] === level).map((key) => key.split(':').slice(1).join(':')).join('、');
+        return `<section class="role-level"><div class="role-level-head"><div class="role-level-title"><strong>${level}</strong><span class="role-level-name">${name}</span><span class="role-level-meaning">“${meaning}”</span></div><span class="small">${esc(facetNames || '未定义 facet')} · ${entries.length} 条</span></div>${entries.length ? entries.map(memoryRow).join('') : '<div class="muted">这一层当前没有已发布记忆。</div>'}</section>`;
+      }).join('');
+    }
+    function memoryRow(item) {
+      return `<div class="memory-row"><div><span class="pill ${item.status === 'published' ? 'good' : 'warn'}">${esc(item.status || item.effectiveState || 'unknown')}</span> <strong>${esc(item.statement || item.content || item.id)}</strong></div><div class="small">${esc(item.facet || item.level || '')} · ${esc(item.id || '')}</div></div>`;
+    }
+    function renderTimeline(items) {
+      $('tab-body').innerHTML = `<div class="panel"><h3>事件时间线</h3><div class="muted">来源内容会直接展开在被点击的事件下方，避免在长时间线末尾寻找结果。</div>${items.length ? items.slice().reverse().map((item) => `<div class="timeline-row"><div class="timeline-time">${esc(fmt(item.occurrence || item.reportedAt))}</div><div class="timeline-body"><div class="timeline-kind">${esc(item.kind)} <span class="pill">${esc(item.status || 'recorded')}</span></div><div class="timeline-text">${esc(item.rendered || item.summary || '')}</div><div class="small">事件 ${esc(item.id)} · 发生时间 ${esc(fmt(item.occurrence))} · 获知时间 ${esc(fmt(item.reportedAt))}</div>${asArray(item.sourceIds).length ? `<div class="small">来源：${asArray(item.sourceIds).slice(0,4).map((source) => `<button class="source-link" data-source="${esc(source)}">${esc(source)}</button>`).join('、')}</div><div class="source-panel" data-source-panel></div>` : ''}</div></div>`).join('') : '<div class="empty">当前空间没有事件</div>'}</div>`;
+      bindSources();
+    }
+    function renderOperations(value) {
+      const items = asArray(value);
+      $('tab-body').innerHTML = `<div class="panel"><h3>只读操作记录</h3>${items.length ? items.slice().reverse().map((item) => `<div class="operation-row"><span class="pill ${item.commit?.status === 'committed' || item.commit?.status === 'applied' ? 'good' : item.host?.status === 'unknown' ? 'warn' : ''}">${esc(item.processing?.status || item.status || 'recorded')}</span> <strong>${esc(item.turnId || item.requestId || 'operation')}</strong><div class="small">宿主：${esc(item.host?.status || 'unknown')} · 提交：${esc(item.commit?.status || 'unknown')} · 通知：${esc(item.notification?.status || 'unknown')}</div><details><summary>查看诊断</summary><div class="json">${json(item)}</div></details></div>`).join('') : '<div class="empty">没有操作记录</div>'}</div>`;
+    }
+    async function loadMemories() {
+      $('tab-body').innerHTML = '<div class="panel"><div class="empty">正在读取当前记忆投影…</div></div>';
+       try { const space = state.space ? `&space=${encodeURIComponent(state.space)}` : ''; const result = await get(`/api/entities/${encodeURIComponent(state.entity)}/view/memories?limit=25${space}`); const items = asArray(result.memories); $('tab-body').innerHTML = `<div class="panel"><h3>当前记忆投影 <span class="pill">${esc(result.completeness || 'unknown')}</span></h3><div class="muted">这是当前范围的只读预览；候选、历史和失效对象不会自动显示为有效记忆。</div>${items.length ? items.map(memoryRow).join('') : '<div class="empty">没有可显示的记忆</div>'}</div>`; }
+      catch (error) { $('tab-body').innerHTML = `<div class="error">记忆读取失败：${esc(error.message)}</div>`; }
+    }
+    function bindTasks() { document.querySelectorAll('[data-task]').forEach((button) => button.addEventListener('click', () => { const taskId = button.dataset.task || null; state.taskId = state.taskId === taskId ? null : taskId; render(); })); }
+    function findTaskDetailSlot(taskId) { return [...document.querySelectorAll('[data-task-detail]')].find((panel) => panel.dataset.taskDetail === taskId); }
+    async function loadTaskDetail(taskId, story) {
+      const panel = findTaskDetailSlot(taskId); if (!panel) return;
+      panel.innerHTML = '<div class="task-detail"><div class="empty">正在读取任务与故事详情…</div></div>';
+      try {
+        const space = state.space ? `&space=${encodeURIComponent(state.space)}` : '';
+        const result = await get(`/api/entities/${encodeURIComponent(state.entity)}/view/task?taskId=${encodeURIComponent(taskId)}${space}`);
+        if (state.taskId !== taskId) return;
+        const currentPanel = findTaskDetailSlot(taskId); if (!currentPanel) return;
+        const task = result.task || {};
+        const context = task.initialContext || {};
+        const projection = task.readProjection || {};
+        const progress = task.progress || {};
+        const checkpoint = progress.checkpoint;
+        const latestEvent = progress.latestRecordedEvent;
+        currentPanel.innerHTML = `<div class="task-detail"><h4>${esc(task.title || taskId)} <span class="pill">${esc(task.status || projection.effectiveState || 'unknown')}</span> <span class="pill ${result.completeness === 'complete' ? 'good' : 'warn'}">${esc(result.completeness || 'unknown')}</span></h4><div class="small">${esc(taskId)} · 故事角色 ${esc(story?.role || task.narrativeRole || '未指定')} · 当前用途 ${esc(projection.purpose || 'current')}</div><div class="task-detail-grid"><div class="detail-block"><h5>目标</h5><p>${esc(context.goal || task.goal || '未记录')}</p></div><div class="detail-block"><h5>摘要</h5><p>${esc(context.summary || task.summary || '未记录')}</p></div><div class="detail-block"><h5>下一步</h5><p>${esc(context.nextStep || task.nextStep || '未记录')}</p></div><div class="detail-block"><h5>一致性</h5><p>${esc(projection.eventConsistency || 'unknown')} · 新鲜度 ${esc(projection.freshness || 'unknown')}</p></div></div><div class="task-detail-grid"><div class="detail-block"><h5>约束</h5>${asArray(context.constraints).length ? `<ul>${asArray(context.constraints).map((item) => `<li>${esc(item)}</li>`).join('')}</ul>` : '<p>未记录</p>'}</div><div class="detail-block"><h5>决定</h5>${asArray(context.decisions).length ? `<ul>${asArray(context.decisions).map((item) => `<li>${esc(item)}</li>`).join('')}</ul>` : '<p>未记录</p>'}</div><div class="detail-block"><h5>当前检查点</h5>${checkpoint ? `<p>${esc(checkpoint.summary || checkpoint.id)}</p><div class="small">${esc(checkpoint.id)} · ${esc(checkpoint.status || 'unknown')}</div>` : '<p>没有可用检查点</p>'}</div><div class="detail-block"><h5>最近事件</h5>${latestEvent ? `<p>${esc(latestEvent.summary || latestEvent.rendered || latestEvent.id)}</p><div class="small">${esc(latestEvent.id)} · ${esc(latestEvent.status || 'unknown')}</div>` : '<p>没有可用事件</p>'}</div></div></div>`;
+      } catch (error) { const currentPanel = findTaskDetailSlot(taskId); if (currentPanel && state.taskId === taskId) currentPanel.innerHTML = `<div class="task-detail"><div class="error">任务详情读取失败：${esc(error.message)}</div></div>`; }
+    }
+    function bindSources() { document.querySelectorAll('[data-source]').forEach((button) => button.addEventListener('click', () => loadSource(button, button.dataset.source || ''))); }
+    async function loadSource(button, sourceId) {
+      const row = button.closest('.timeline-row'); const panel = row?.querySelector('[data-source-panel]'); if (!panel || sourceId.length === 0) return;
+      if (panel.dataset.sourceId === sourceId && panel.dataset.loaded === 'true') { panel.innerHTML = ''; delete panel.dataset.sourceId; delete panel.dataset.loaded; return; }
+      document.querySelectorAll('[data-source-panel]').forEach((entry) => { entry.innerHTML = ''; delete entry.dataset.sourceId; delete entry.dataset.loaded; });
+      panel.dataset.sourceId = sourceId; panel.dataset.loaded = 'false'; panel.innerHTML = '<div class="panel source-view"><div class="empty">正在读取来源…</div></div>';
+      try { const result = await get(`/api/entities/${encodeURIComponent(state.entity)}/source/${encodeURIComponent(sourceId)}`); panel.dataset.loaded = 'true'; panel.innerHTML = `<div class="panel source-view"><h3>来源 ${esc(result.sourceId)}</h3>${result.found ? asArray(result.units).map((unit) => `<div><div class="small">${esc(unit.id)} · ${esc(fmt(unit.createdAt))}</div><div class="json">${esc(unit.content)}</div></div>`).join('') : '<div class="muted">来源不可用或没有权限展开。</div>'}</div>`; }
+      catch (error) { panel.dataset.loaded = 'true'; panel.innerHTML = `<div class="panel source-view"><div class="error">来源读取失败：${esc(error.message)}</div></div>`; }
+    }
+    function protocolName(protocolId) { return protocolId === 'ddp' ? 'DDP 动域探针' : protocolId === 'plain' ? '普通叙事' : protocolId || '未知协议'; }
+    function activatePage(page) {
+      state.page = page;
+      document.querySelector('.layout').classList.toggle('protocol-mode', page === 'protocols');
+      $('memory-page').classList.toggle('active', page === 'memory');
+      $('protocol-page').classList.toggle('active', page === 'protocols');
+      $('space-label').style.display = page === 'memory' ? '' : 'none';
+      $('space').style.display = page === 'memory' ? '' : 'none';
+      $('refresh').style.display = page === 'memory' ? '' : 'none';
+      $('page-notice').innerHTML = page === 'memory'
+        ? '<strong>记忆查看</strong>　记忆与叙事内容只读；协议资料维护不会改写已有记忆。'
+        : '<strong>协议资料</strong>　上传或移除资料只影响后续协议参考；每次更新保留修订记录，已写入的记忆不被改写。';
+      if (page === 'protocols') loadProtocols();
+      else if (state.overview) render();
+    }
+    async function loadProtocols() {
+      $('content').innerHTML = '<div class="empty">正在读取叙事协议…</div>';
+      try {
+        const result = await get('/api/protocols');
+        state.protocols = asArray(result.protocols);
+        state.protocolUsage = asArray(result.usage);
+        if (!state.protocol || !state.protocols.some((item) => item.id === state.protocol)) state.protocol = state.protocols[0]?.id || null;
+        if (state.protocol) state.protocolDetail = await get(`/api/protocols/${encodeURIComponent(state.protocol)}`);
+        renderProtocolPage();
+      } catch (error) { $('content').innerHTML = `<div class="error">协议资料读取失败：${esc(error.message)}</div>`; }
+    }
+    function renderProtocolPage() {
+      if (state.page !== 'protocols') return;
+      const protocols = state.protocols;
+      const detail = state.protocolDetail;
+      if (!detail) { $('content').innerHTML = '<div class="empty">没有可管理的叙事协议</div>'; return; }
+      const documents = asArray(detail.documents);
+      const uses = asArray(state.protocolUsage).filter((item) => item.protocolId === detail.id);
+      const selectedDocument = state.openDocument;
+      $('content').innerHTML = `<div class="title-row"><div><h2>叙事协议</h2><div class="sub">协议规则定义认知视角；参考文档为可追溯资料，两者分别管理。</div></div><div class="sub">当前资料修订 ${esc(detail.revision)}</div></div><div class="protocol-layout"><section class="panel protocol-list"><h3>协议</h3>${protocols.map((item) => `<button class="protocol-choice ${item.id === state.protocol ? 'active' : ''}" data-protocol="${esc(item.id)}"><strong>${esc(item.name)}</strong><span>${esc(item.id)}@${esc(item.version)} · ${esc(item.documents?.length || 0)} 份资料</span></button>`).join('')}</section><div><section class="panel"><h3>${esc(detail.name)} <span class="pill">${esc(detail.id)}@${esc(detail.version)}</span></h3><div class="small">资料修订 ${esc(detail.revision)} · ${esc(detail.indexedUnits)} 个索引章节</div><details style="margin-top:10px"><summary>协议说明</summary><div class="protocol-description">${esc(detail.description || '暂无说明')}</div></details></section><section class="panel"><div class="title-row"><h3>参考文档</h3><span class="small">支持 .md / .txt，单份不超过 8 MiB</span></div><div class="protocol-upload"><input id="protocol-file" type="file" accept=".md,.txt,text/markdown,text/plain"><button class="action-button primary" id="upload-protocol">上传文档</button><span class="small" id="upload-status"></span></div>${documents.length ? documents.map((doc) => `<div class="protocol-doc"><div class="protocol-doc-head"><div><strong>${esc(doc.name)}</strong><div class="small">${esc(formatBytes(doc.bytes))} · ${esc(doc.indexedUnits)} 个章节 · 更新于 ${esc(fmt(doc.modifiedAt))}</div></div><div class="protocol-actions"><button class="action-button" data-open-doc="${esc(doc.name)}">${selectedDocument === doc.name ? '收起' : '查看'}</button><button class="action-button danger" data-delete-doc="${esc(doc.name)}">移除</button></div></div>${selectedDocument === doc.name ? renderProtocolDocument() : ''}</div>`).join('') : '<div class="empty">还没有参考文档</div>'}</section><section class="panel"><h3>使用此协议的实体空间 <span class="pill">${uses.length}</span></h3>${uses.length ? uses.map((item) => `<div class="history-row"><button class="usage-link" data-use-space="${esc(item.entityId)}" data-space-id="${esc(item.spaceId)}">${esc(item.entityId)} · ${esc(item.spaceId)}</button><div class="small">${esc(item.protocolId)}@${esc(item.protocolVersion)}${item.isDefault ? ' · 默认' : ''} · ${esc(item.status)}</div></div>`).join('') : '<div class="muted">当前历史实体中没有使用该协议的空间。</div>'}</section><section class="panel"><h3>资料变更记录</h3>${asArray(detail.history).length ? asArray(detail.history).map((entry) => `<div class="history-row"><strong>${esc(entry.changedDocument || '资料修订')}</strong><div class="small">${esc(fmt(entry.changedAt))} · 修订 ${esc(entry.revision)} · ${esc(asArray(entry.documentNames).length)} 份现行资料</div></div>`).join('') : '<div class="muted">尚无网页端变更记录</div>'}</section></div></div>`;
+      document.querySelectorAll('[data-protocol]').forEach((button) => button.addEventListener('click', async () => {
+        state.protocol = button.dataset.protocol || null; state.openDocument = null;
+        try { state.protocolDetail = await get(`/api/protocols/${encodeURIComponent(state.protocol)}`); renderProtocolPage(); } catch (error) { $('content').innerHTML = `<div class="error">协议读取失败：${esc(error.message)}</div>`; }
+      }));
+      $('upload-protocol').addEventListener('click', uploadProtocolDocument);
+      document.querySelectorAll('[data-open-doc]').forEach((button) => button.addEventListener('click', () => toggleProtocolDocument(button.dataset.openDoc || '')));
+      document.querySelectorAll('[data-delete-doc]').forEach((button) => button.addEventListener('click', () => deleteProtocolDocument(button.dataset.deleteDoc || '')));
+      document.querySelectorAll('[data-use-space]').forEach((button) => button.addEventListener('click', async () => {
+        activatePage('memory');
+        state.space = button.dataset.spaceId || '';
+        await selectEntity(button.dataset.useSpace || '', true);
+      }));
+    }
+    function renderProtocolDocument() {
+      const doc = state.openDocumentData;
+      if (!doc || doc.name !== state.openDocument) return '<div class="protocol-document-content">正在读取原文与章节索引…</div>';
+      return `<div class="protocol-document-content"><strong>原文</strong>\n${esc(doc.content)}\n\n<strong>索引章节 (${esc(asArray(doc.sections).length)})</strong>${asArray(doc.sections).map((section) => `\n\n${esc(asArray(section.chapterPath).join(' / ') || section.title)}\n${esc(section.content)}`).join('')}</div>`;
+    }
+    async function toggleProtocolDocument(name) {
+      if (state.openDocument === name) { state.openDocument = null; state.openDocumentData = null; renderProtocolPage(); return; }
+      state.openDocument = name; state.openDocumentData = null; renderProtocolPage();
+      try { state.openDocumentData = await get(`/api/protocols/${encodeURIComponent(state.protocol)}/documents/${encodeURIComponent(name)}`); }
+      catch (error) { state.openDocumentData = { name, content: `读取失败：${error.message}`, sections: [] }; }
+      renderProtocolPage();
+    }
+    async function uploadProtocolDocument() {
+      const file = $('protocol-file').files?.[0];
+      if (!file) { $('upload-status').textContent = '先选择一个 .md 或 .txt 文件'; return; }
+      if (!/\.(md|txt)$/iu.test(file.name)) { $('upload-status').textContent = '仅支持 .md 或 .txt'; return; }
+      if (file.size > 8 * 1024 * 1024) { $('upload-status').textContent = '文件超过 8 MiB'; return; }
+      const existing = asArray(state.protocolDetail.documents).some((doc) => doc.name === file.name);
+      const replace = existing && window.confirm(`“${file.name}”已存在。替换当前版本并保留旧修订吗？`);
+      if (existing && !replace) return;
+      $('upload-status').textContent = '正在生成并校验索引…';
+      try {
+        await request(`/api/protocols/${encodeURIComponent(state.protocol)}/documents`, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ fileName: file.name, content: await file.text(), replace }),
+        });
+        state.openDocument = null; state.openDocumentData = null;
+        await loadProtocols();
+      } catch (error) { $('upload-status').textContent = `未发布：${error.message}`; }
+    }
+    async function deleteProtocolDocument(name) {
+      if (!window.confirm(`从后续协议参考中移除“${name}”？已有记忆不会改写，旧资料修订会保留。`)) return;
+      try {
+        await request(`/api/protocols/${encodeURIComponent(state.protocol)}/documents/${encodeURIComponent(name)}`, { method: 'DELETE' });
+        state.openDocument = null; state.openDocumentData = null;
+        await loadProtocols();
+      } catch (error) { window.alert(`移除失败：${error.message}`); }
+    }
+    function formatBytes(value) { const bytes = Number(value) || 0; return bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${(bytes / 1024).toFixed(1)} KiB` : `${(bytes / 1048576).toFixed(1)} MiB`; }
+    $('entity-filter').addEventListener('input', renderEntities);
+    $('activity-from').addEventListener('change', () => { state.activityFrom = $('activity-from').value; renderEntities(); });
+    $('activity-to').addEventListener('change', () => { state.activityTo = $('activity-to').value; renderEntities(); });
+    $('clear-activity-filter').addEventListener('click', () => { state.activityFrom = ''; state.activityTo = ''; $('activity-from').value = ''; $('activity-to').value = ''; renderEntities(); });
+    $('refresh').addEventListener('click', () => bootstrap());
+    $('memory-page').addEventListener('click', () => activatePage('memory'));
+    $('protocol-page').addEventListener('click', () => activatePage('protocols'));
+    $('space').addEventListener('change', async () => { state.space = $('space').value; if (state.entity) await selectEntity(state.entity, true); });
+    async function bootstrap() { try { const result = await get('/api/entities'); state.entities = (result.entities || []).sort((a, b) => ((b.memories || 0) + (b.tasks || 0) + (b.events || 0)) - ((a.memories || 0) + (a.tasks || 0) + (a.events || 0))); renderEntities(); const first = state.entities.find((item) => item.status === 'available' && (item.tasks || item.memories || item.events)); if (first) await selectEntity(first.entityId); else $('content').innerHTML = '<div class="empty">没有可读取的历史实体</div>'; } catch (error) { $('content').innerHTML = `<div class="error">初始化失败：${esc(error.message)}</div>`; } }
+    bootstrap();
+  </script>
+</body>
+</html>

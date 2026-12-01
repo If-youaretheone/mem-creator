@@ -1,0 +1,6 @@
+node_modules/
+.npm-cache/
+dist/
+data/memory-v1/
+/logs/
+*.tsbuildinfo
