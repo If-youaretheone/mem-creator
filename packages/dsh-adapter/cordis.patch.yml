@@ -1,0 +1,7 @@
+- insert:
+    - id: mem-module-dsh-adapter
+      name: cordis:group
+      group: true
+      config:
+        - id: mem-module-dsh
+          name: mem-module/adapters/dsh

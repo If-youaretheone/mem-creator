@@ -1,0 +1,25 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rootDir": "src",
+    "outDir": "dist",
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true
+  },
+  "include": [
+    "src/core/**/*.ts",
+    "src/llm/**/*.ts",
+    "src/protocol/**/*.ts",
+    "src/prompt-flow/**/*.ts",
+    "src/runtime/**/*.ts",
+    "src/inspect/**/*.ts",
+    "src/adapters/**/*.ts",
+    "src/storage/**/*.ts",
+    "src/ConfigLoader.ts",
+    "src/TokenTracker.ts",
+    "src/index.ts"
+  ],
+  "exclude": ["test"]
+}
